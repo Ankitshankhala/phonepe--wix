@@ -17,20 +17,36 @@ Later:   Wix checkout ── Wix app ─────────┘
 
 ## 1. Deploy the server (once)
 
-You need a host that runs a Docker container over HTTPS with a **persistent disk**. The code has no npm dependencies.
+On a VPS with Docker, such as Hostinger:
 
-1. Deploy this repository using the `Dockerfile`, with a persistent volume mounted at `/data`.
-2. Set `MASTER_KEY` and `PUBLIC_URL` (see `.env.example`). Store a copy of `MASTER_KEY` somewhere safe: if it is lost, every site has to be reconnected.
-3. Check that `https://<your-server>/health` returns `{"status":"ok"}`.
+1. Point a subdomain's DNS A record at the VPS, for example `pay.example.com`. Ports 80 and 443 must be open and unused.
+2. Clone this repository on the VPS. In its folder, create the settings file (once only, since it makes a new `MASTER_KEY`):
+
+   ```bash
+   (umask 077; set -C; printf 'DOMAIN=%s\nMASTER_KEY=%s\n' pay.example.com "$(openssl rand -hex 32)" > .env)
+   ```
+
+3. Store a copy of `MASTER_KEY` somewhere safe. If it is lost, every site has to be reconnected.
+4. Start it. Caddy gets and renews the HTTPS certificate.
+
+   ```bash
+   docker compose up -d --build
+   ```
+
+5. Check that `https://pay.example.com/health` returns `{"status":"ok"}`.
+
+To update: `git pull`, then step 4 again. To read the logs: `docker compose logs server`.
+
+Other hosts work too: run the `Dockerfile` behind HTTPS with a persistent volume at `/data`, and set `MASTER_KEY` and `PUBLIC_URL` (see `.env.example`).
 
 Run **one instance** only: the database is a file on that disk. Back up `/data`.
 
 ## 2. Add a client site
 
-1. Create the site's key on your computer (Node 22.15+), using the server's `MASTER_KEY`. Enter the site's final published address, exactly as it appears after any redirect:
+1. Create the site's key on the VPS, in this repository's folder. Enter the site's final published address, exactly as it appears after any redirect:
 
    ```bash
-   MASTER_KEY=... npm run site-key -- https://www.client.com
+   docker compose exec server node scripts/site-key.js https://www.client.com
    ```
 
    Save the **site id** it prints. The **site key** is a secret.
@@ -56,8 +72,8 @@ Then reconnect with **Production** credentials and make and refund one small rea
 
 ### Changing or removing a site
 
-- **New address:** issue a new key with the old site id, `npm run site-key -- https://new.example <site id>`, update the secret, publish, and reconnect PhonePe. Keeping the id keeps old payments refundable.
-- **Block a site:** add its site id to `REVOKED_SITES` and restart. To give it access again, issue a key without the old id.
+- **New address:** issue a new key with the old site id, `docker compose exec server node scripts/site-key.js https://new.example <site id>`, update the secret, publish, and reconnect PhonePe. Keeping the id keeps old payments refundable.
+- **Block a site:** add its site id to `REVOKED_SITES` in `.env` and run `docker compose up -d`. To give it access again, issue a key without the old id.
 
 ## 3. Installable Wix app (later)
 
