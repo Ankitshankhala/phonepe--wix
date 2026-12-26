@@ -1,0 +1,13 @@
+{
+  "name": "phonepe-wix",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PhonePe payments for Wix checkout",
+  "type": "module",
+  "engines": { "node": ">=22.15" },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/index.js",
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js",
+    "site-key": "node scripts/site-key.js"
+  }
+}
